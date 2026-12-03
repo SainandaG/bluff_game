@@ -33,7 +33,7 @@
   let pending = null;                   // create/join message waiting for a socket
   let awaitingJoin = false;
   let wantSocket = false;
-  let backoff = 500, retryTimer = null, pingTimer = null;
+  let backoff = 500, retryTimer = null, pingTimer = null, slowTimer = null, waking = false;
   const selected = new Set();
   let leadRank = null, leadAuto = true, leadKey = null;
   let sortBy = LS.get('sort', 'rank');
@@ -52,19 +52,12 @@
     if (ws && ws.readyState <= 1) return;
     clearTimeout(retryTimer);
     wantSocket = true;
+    armSlowNotice();
     let sock;
     try { sock = new WebSocket(wsUrl()); } catch { scheduleRetry(); return; }
     ws = sock;
-    const slow = setTimeout(() => {
-      // Free hosting tiers sleep when idle; tell people why the first connect is slow.
-      if (sock.readyState !== 1 && (session || pending)) {
-        const el = $('#conn');
-        el.textContent = 'Waking up the game server. This can take up to a minute…';
-        el.hidden = false;
-      }
-    }, 4000);
     sock.onopen = () => {
-      clearTimeout(slow);
+      if (sock !== ws) { try { sock.close(); } catch { /* ignore */ } return; }
       backoff = 500;
       setConn(true);
       if (pending) send(pending);
@@ -72,13 +65,33 @@
       clearInterval(pingTimer);
       pingTimer = setInterval(() => send({ type: 'ping' }), 20000);
     };
-    sock.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onMessage(m); };
+    sock.onmessage = (e) => {
+      if (sock !== ws) return;
+      if (!$('#conn').hidden) setConn(true);   // hearing from the server means we're connected
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      onMessage(m);
+    };
     sock.onclose = () => {
       if (sock !== ws) return;
       clearInterval(pingTimer);
       ws = null;
       if (wantSocket && (session || pending)) { setConn(false); scheduleRetry(); }
     };
+  }
+
+  // One timer for the whole connection attempt (all retries included). If we still
+  // aren't connected after 4 s, the free-tier server is probably asleep: say so.
+  // It is cleared exactly once, when a socket opens, so it can never fire late.
+  function armSlowNotice() {
+    if (slowTimer) return;
+    slowTimer = setTimeout(() => {
+      slowTimer = null;
+      if (wantSocket && (session || pending) && !(ws && ws.readyState === 1)) {
+        waking = true;
+        setConn(false);
+      }
+    }, 4000);
   }
 
   function wakeServer() {
@@ -112,8 +125,15 @@
 
   function setConn(ok) {
     const el = $('#conn');
-    el.textContent = S ? 'Reconnecting…' : 'Connecting…';
-    el.hidden = ok;
+    if (ok) {
+      clearTimeout(slowTimer);
+      slowTimer = null;
+      waking = false;
+      el.hidden = true;
+      return;
+    }
+    el.textContent = waking ? 'Waking up the game server. This can take up to a minute…' : (S ? 'Reconnecting…' : 'Connecting…');
+    el.hidden = false;
   }
 
   // ------------------------------------------------------------------ messages
