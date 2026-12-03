@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#1E2757">
+  <meta name="description" content="Bluff Check: the Indian card game of straight faces. Create a room and play with friends on any phone.">
+  <title>Bluff Check</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='6' width='40' height='54' rx='6' fill='%23fff' transform='rotate(-10 30 33)'/%3E%3Ctext x='28' y='44' font-size='30' text-anchor='middle' fill='%23C8372D' font-family='sans-serif' font-weight='800' transform='rotate(-10 30 33)'%3E%3F%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<main id="app">
+
+  <!-- ============================== HOME -->
+  <section id="screen-home" class="screen home" aria-labelledby="home-title">
+    <div class="home-fan" aria-hidden="true">
+      <span class="mini-card back"></span><span class="mini-card">K<i>♠</i></span><span class="mini-card red">K<i>♥</i></span>
+    </div>
+    <h1 id="home-title" class="wordmark">Bluff Check</h1>
+    <p class="tagline">Play cards face down, claim a rank, keep a straight face. First to empty their hand wins.</p>
+
+    <form id="home-form" class="panel home-form" autocomplete="off">
+      <label class="field">
+        <span>Your nickname</span>
+        <input id="in-name" maxlength="14" placeholder="e.g. Asha" required enterkeyhint="go">
+      </label>
+      <button id="btn-create" type="button" class="btn primary wide">Create a room</button>
+      <div class="or"><span>or join a friend</span></div>
+      <div class="join-row">
+        <input id="in-code" maxlength="4" placeholder="Code" aria-label="Room code"
+               autocapitalize="characters" spellcheck="false" inputmode="text">
+        <button id="btn-join" type="button" class="btn">Join</button>
+      </div>
+    </form>
+    <button type="button" class="link-btn" data-open-rules>How to play</button>
+  </section>
+
+  <!-- ============================== LOBBY -->
+  <section id="screen-lobby" class="screen lobby" hidden aria-labelledby="lobby-code">
+    <header class="lobby-head">
+      <p class="muted">Room code</p>
+      <h2 id="lobby-code" class="room-code">----</h2>
+      <div class="share-row">
+        <button type="button" class="btn small" id="btn-copy">Copy invite link</button>
+        <a class="btn small whatsapp" id="btn-wa" target="_blank" rel="noopener">WhatsApp</a>
+        <button type="button" class="btn small" id="btn-share" hidden>Share…</button>
+      </div>
+    </header>
+
+    <div class="panel">
+      <h3 class="panel-title">At the table <span id="lobby-count" class="muted"></span></h3>
+      <ul id="lobby-players" class="seat-list"></ul>
+    </div>
+
+    <div class="panel settings" id="settings">
+      <h3 class="panel-title">Table rules <span id="settings-note" class="muted"></span></h3>
+      <label class="toggle"><input type="checkbox" data-setting="bots"><span>Fill empty seats with AI bots</span></label>
+      <div class="stepper-row" id="row-size">
+        <span>Seats at the table</span>
+        <div class="stepper">
+          <button type="button" class="btn icon" data-step="-1" aria-label="Fewer seats">−</button>
+          <output id="out-size">4</output>
+          <button type="button" class="btn icon" data-step="1" aria-label="More seats">+</button>
+        </div>
+      </div>
+      <div class="seg-row">
+        <span>Decks</span>
+        <div class="seg" role="radiogroup" aria-label="Decks">
+          <button type="button" role="radio" data-decks="auto">Auto</button>
+          <button type="button" role="radio" data-decks="1">1</button>
+          <button type="button" role="radio" data-decks="2">2</button>
+        </div>
+      </div>
+      <p class="hint" id="deck-hint"></p>
+      <label class="toggle"><input type="checkbox" data-setting="jokers"><span>Jokers are wild <small>a joker always counts as the claimed rank</small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="playForRanks"><span>Play until one player is left <small>off: the game ends when the first player goes out</small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="strictPass"><span>Strict pass <small>once you pass, you sit out until the round ends (you can still call bluff)</small></span></label>
+    </div>
+
+    <div class="lobby-actions">
+      <button type="button" class="btn primary wide" id="btn-start">Start game</button>
+      <p class="muted center" id="lobby-wait"></p>
+      <button type="button" class="link-btn" data-open-rules>How to play</button>
+      <button type="button" class="link-btn danger" id="btn-leave-lobby">Leave room</button>
+    </div>
+  </section>
+
+  <!-- ============================== GAME -->
+  <section id="screen-game" class="screen game" hidden>
+    <header class="topbar">
+      <span class="tb-code" id="tb-code">----</span>
+      <span class="tb-meta" id="tb-meta"></span>
+      <span class="tb-actions">
+        <button type="button" class="btn icon ghost" id="btn-log" aria-label="Table log" title="Table log">≡</button>
+        <button type="button" class="btn icon ghost" id="btn-sound" aria-label="Sound on" title="Sound">♪</button>
+        <button type="button" class="btn icon ghost" data-open-rules aria-label="How to play" title="How to play">?</button>
+        <button type="button" class="btn icon ghost" id="btn-leave-game" aria-label="Leave game" title="Leave">⎋</button>
+      </span>
+    </header>
+
+    <div id="opponents" class="opponents" aria-label="Players"></div>
+
+    <div class="table" id="table">
+      <div class="pile-wrap">
+        <div class="pile" id="pile" aria-live="polite">
+          <div class="pile-stack" id="pile-stack"></div>
+          <div class="pile-count"><b id="pile-count">0</b><span>in the pile</span></div>
+        </div>
+        <div class="rank-badge" id="rank-badge">
+          <b id="rank-big">?</b>
+          <span id="rank-name">New round</span>
+        </div>
+      </div>
+
+      <p class="claim" id="claim" aria-live="polite"></p>
+      <div class="timer" id="timer" aria-hidden="true"><i id="timer-bar"></i></div>
+      <p class="status" id="status"></p>
+
+      <button type="button" class="bluff" id="btn-bluff" disabled>
+        <span>BLUFF!</span>
+      </button>
+    </div>
+
+    <div class="reactions" id="reactions" aria-label="Reactions"></div>
+
+    <section class="hand-area" id="hand-area" aria-label="Your cards">
+      <div class="hand-head">
+        <span id="hand-title">Your cards</span>
+        <span class="hand-tools">
+          <button type="button" class="chip" id="btn-pick-match" hidden></button>
+          <button type="button" class="chip" id="btn-sort">Sort: rank</button>
+        </span>
+      </div>
+      <div class="rank-picker" id="rank-picker" hidden role="radiogroup" aria-label="Rank to declare"></div>
+      <div class="hand" id="hand"></div>
+      <p class="hand-note" id="hand-note" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn" id="btn-pass" disabled>Pass</button>
+        <button type="button" class="btn primary" id="btn-play" disabled>Select cards</button>
+      </div>
+    </section>
+
+    <aside class="log" id="log" hidden aria-label="Table log">
+      <div class="log-head"><b>Table log</b><button type="button" class="btn icon ghost" id="btn-log-close" aria-label="Close log">×</button></div>
+      <ol id="log-list"></ol>
+    </aside>
+
+    <!-- reveal after a BLUFF call -->
+    <div class="overlay reveal" id="reveal" hidden role="dialog" aria-live="assertive" aria-label="Bluff check">
+      <p class="reveal-who" id="reveal-who"></p>
+      <div class="reveal-cards" id="reveal-cards"></div>
+      <div class="stamp" id="reveal-stamp"></div>
+      <p class="reveal-outcome" id="reveal-outcome"></p>
+    </div>
+
+    <!-- results -->
+    <div class="overlay results" id="results" hidden role="dialog" aria-labelledby="results-title">
+      <div class="panel results-card">
+        <h2 id="results-title">Game over</h2>
+        <ol class="ranking" id="ranking"></ol>
+        <p class="loser-line" id="loser-line"></p>
+        <div class="results-actions">
+          <button type="button" class="btn primary wide" id="btn-again">Deal again</button>
+          <button type="button" class="btn wide" id="btn-lobby">Back to lobby</button>
+          <p class="muted center" id="results-wait"></p>
+          <button type="button" class="link-btn danger" id="btn-leave-results">Leave room</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="rules" class="rules" aria-labelledby="rules-title">
+  <form method="dialog" class="rules-inner">
+    <h2 id="rules-title" tabindex="-1" autofocus>How to play Bluff</h2>
+    <p>All cards are dealt out. Get rid of yours first.</p>
+    <h3>Your turn</h3>
+    <ul>
+      <li><b>Leading a round:</b> put 1 to 4 cards face down and claim a rank, like “three Kings”. You can't pass when you lead.</li>
+      <li><b>Following:</b> everyone after you must claim that same rank. Play 1 to 4 cards, true or not, or pass.</li>
+      <li>The number of cards is public. Only the ranks are hidden.</li>
+    </ul>
+    <h3>Calling bluff</h3>
+    <ul>
+      <li>After every play there's a 4-second window. Anyone can tap <b>BLUFF!</b>, and you can keep calling until the next player moves.</li>
+      <li>Only the cards just played are turned over.</li>
+      <li>Caught lying? The liar picks up the whole pile and the caller leads next.</li>
+      <li>It was true? The caller picks up the whole pile and the honest player leads next.</li>
+      <li>If two people tap at once, the first tap the server gets counts.</li>
+    </ul>
+    <h3>Round over</h3>
+    <ul>
+      <li>If everyone else passes, the pile is thrown out unseen and the last player to play leads a new rank.</li>
+    </ul>
+    <h3>Going out</h3>
+    <ul>
+      <li>Playing your last cards doesn't win straight away. You're out once the next player moves without calling bluff, or a bluff call shows you told the truth.</li>
+      <li>If you're caught lying on your last cards, you pick up the pile and you're back in.</li>
+      <li>By default play continues for 2nd, 3rd and so on. The last player holding cards loses.</li>
+    </ul>
+    <h3>Timers & connection</h3>
+    <ul>
+      <li>You have 20 seconds per turn. If time runs out you pass, or if you're leading, one card is played for you.</li>
+      <li>If your phone drops, your seat is held for 60 seconds. After that, autopilot plays only safe, honest moves for you until you're back.</li>
+      <li>5 to 8 players use two decks (104 cards). Jokers are optional and always count as the claimed rank.</li>
+    </ul>
+    <button class="btn primary wide" value="close">Got it</button>
+  </form>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="conn" class="conn" hidden>Reconnecting…</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
